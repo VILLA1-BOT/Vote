@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Runway Voting | Projector View</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            height: 100vh;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            background-color: #050810;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .model-img {
+            height: 18vh;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="text-white p-2">
+
+    <header class="text-center mb-2">
+        <h1 class="text-2xl font-black italic uppercase tracking-tighter text-indigo-500">Runway Choice: Live Voting</h1>
+        <p class="text-[10px] uppercase tracking-widest text-slate-400">Note: Only one vote per person</p>
+    </header>
+
+    <div id="gallery" class="grid grid-cols-6 gap-2 flex-grow px-2 pb-2">
+        </div>
+
+    <script>
+        // 1. Load real models from your Supabase via Netlify
+        async function loadModels() {
+            try {
+                const res = await fetch('/.netlify/functions/getModels');
+                const data = await res.json();
+                const gallery = document.getElementById('gallery');
+                
+                gallery.innerHTML = data.map(model => `
+                    <div class="glass rounded-xl overflow-hidden flex flex-col justify-between p-1 border border-slate-800">
+                        <img src="${model.photo_url}" class="w-full model-img rounded-lg">
+                        <div class="text-center py-1">
+                            <h2 class="text-[10px] md:text-xs font-bold uppercase truncate px-1 text-slate-300">
+                                ${model.full_name}
+                            </h2>
+                            <button onclick="handleVote(this, '${model.full_name}')" 
+                                    class="vote-btn mt-1 w-full py-1 bg-indigo-600 text-[10px] font-bold rounded uppercase hover:bg-white hover:text-black transition-colors">
+                                Vote
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error("Failed to load models:", err);
+            }
+        }
+
+        // 2. Handle the single vote logic
+        async function handleVote(selectedButton, modelName) {
+            // Lock UI immediately
+            const allButtons = document.querySelectorAll('.vote-btn');
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                if (btn !== selectedButton) {
+                    btn.classList.replace('bg-indigo-600', 'bg-slate-800');
+                    btn.innerText = "LOCKED";
+                    btn.style.opacity = "0.5";
+                }
+            });
+
+            selectedButton.innerText = "⏳...";
+
+            // Send vote to database
+            try {
+                await fetch('/.netlify/functions/vote', {
+                    method: 'POST',
+                    body: JSON.stringify({ modelName: modelName })
+                });
+                
+                selectedButton.innerText = "✅ VOTED";
+                selectedButton.classList.replace('bg-indigo-600', 'bg-emerald-500');
+            } catch (err) {
+                selectedButton.innerText = "ERROR";
+            }
+        }
+
+        // Initialize on page load
+        loadModels();
+    </script>
+</body>
+</html>
